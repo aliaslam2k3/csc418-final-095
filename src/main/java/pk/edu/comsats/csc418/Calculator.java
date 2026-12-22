@@ -21,7 +21,8 @@ public class Calculator {
         return a / b;
     }
 
-    public int score(int x) {
-        return x * 7 + 4;
+    /** Personal formula for N = 95: K = (95 mod 9) + 2 = 7, C = 95 mod 13 = 4. */
+    public long score(int x) {
+        return x * 7L + 4;
     }
 }

@@ -28,21 +28,7 @@ public class App {
         server.createContext("/multiply", ex -> calc(ex, "multiply"));
         server.createContext("/divide", ex -> calc(ex, "divide"));
         server.createContext("/metrics", App::metrics);
-        server.createContext("/score", ex -> {
-            try {
-                Map<String, String> q = query(ex.getRequestURI().getRawQuery());
-                String xStr = q.get("x");
-                if (xStr == null || xStr.isEmpty()) {
-                    send(ex, "/score", 400, "Error: missing parameter x\n");
-                    return;
-                }
-                int x = Integer.parseInt(xStr);
-                int result = CALC.score(x);
-                send(ex, "/score", 200, result + "\n");
-            } catch (NumberFormatException e) {
-                send(ex, "/score", 400, "Error: x must be a number\n");
-            }
-        });
+        server.createContext("/score", App::score);
 
         server.start();
         System.out.println("ShopCalc running on port 8080");
@@ -63,6 +49,16 @@ public class App {
             send(ex, path, 200, r + "\n");
         } catch (RuntimeException e) {
             send(ex, path, 400, "Error: " + e.getMessage() + "\n");
+        }
+    }
+
+    /** GET /score?x=5. A missing or non-numeric x makes parseInt throw, which becomes HTTP 400. */
+    private static void score(HttpExchange ex) throws IOException {
+        try {
+            int x = Integer.parseInt(query(ex.getRequestURI().getRawQuery()).get("x"));
+            send(ex, "/score", 200, CALC.score(x) + "\n");
+        } catch (NumberFormatException e) {
+            send(ex, "/score", 400, "Error: x must be a whole number\n");
         }
     }
 
