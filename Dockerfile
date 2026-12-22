@@ -1,12 +1,14 @@
-FROM maven:3.9-eclipse-temurin-17 AS build
-WORKDIR /app
-COPY pom.xml .
-COPY src ./src
-RUN mvn clean package -DskipTests
-
+# Java 17 runtime only (no JDK, no Maven): the JAR is built and tested before this step.
 FROM eclipse-temurin:17-jre
+
+# Lets Jenkins remove only this project's old images.
+LABEL app=shopcalc-95
+
 WORKDIR /app
-COPY --from=build /app/target/shopcalc.jar .
-ENV REG_NO=FA23-BSE-095
+COPY target/shopcalc.jar app.jar
+
+# Run as an unprivileged user instead of root.
+USER 10001
+
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "shopcalc.jar"]
+ENTRYPOINT ["java", "-jar", "app.jar"]
