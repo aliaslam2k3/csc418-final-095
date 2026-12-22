@@ -1,0 +1,13 @@
+[Unit]
+Description=Prometheus node_exporter
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=node_exporter
+# Listens on localhost only: Prometheus runs on this same server.
+ExecStart={{ node_exporter_home }}/node_exporter --web.listen-address=127.0.0.1:9100
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

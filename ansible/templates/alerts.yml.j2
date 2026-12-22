@@ -1,0 +1,19 @@
+# Managed by Ansible. Edit ansible/vars.yml or the template, not this file.
+groups:
+  - name: shopcalc-alerts
+    rules:
+      - alert: AppDown
+        expr: up{job="shopcalc"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ app_name }} has been down for 1 minute"
+
+      - alert: HighCPU
+        expr: 100 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[1m])) * 100 > {{ high_cpu_threshold }}
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "CPU has been above {{ high_cpu_threshold }}% for 1 minute"

@@ -1,0 +1,131 @@
+# Run from this folder:  ansible-playbook playbook.yml
+- name: Install node_exporter and Prometheus on this server
+  hosts: localhost
+  connection: local
+  become: true
+  gather_facts: false
+  vars_files:
+    - vars.yml
+
+  tasks:
+    - name: Create service users without a login shell
+      ansible.builtin.user:
+        name: "{{ item }}"
+        system: true
+        shell: /sbin/nologin
+        create_home: false
+      loop:
+        - node_exporter
+        - prometheus
+
+    # Kept in /opt, not /tmp: /tmp is emptied on reboot, which would cause a new "changed".
+    - name: Download release archives and verify their checksums
+      ansible.builtin.get_url:
+        url: "https://github.com/prometheus/{{ item.name }}/releases/download/v{{ item.version }}/{{ item.name }}-{{ item.version }}.linux-amd64.tar.gz"
+        dest: "/opt/{{ item.name }}-{{ item.version }}.tar.gz"
+        checksum: "sha256:{{ item.sha256 }}"
+        mode: "0644"
+      loop:
+        - { name: node_exporter, version: "{{ node_exporter_version }}", sha256: "{{ node_exporter_sha256 }}" }
+        - { name: prometheus, version: "{{ prometheus_version }}", sha256: "{{ prometheus_sha256 }}" }
+      loop_control:
+        label: "{{ item.name }} {{ item.version }}"
+
+    - name: Unpack node_exporter
+      ansible.builtin.unarchive:
+        src: "/opt/node_exporter-{{ node_exporter_version }}.tar.gz"
+        dest: /opt
+        remote_src: true
+        owner: root
+        group: root
+        creates: "{{ node_exporter_home }}/node_exporter"
+
+    - name: Unpack Prometheus
+      ansible.builtin.unarchive:
+        src: "/opt/prometheus-{{ prometheus_version }}.tar.gz"
+        dest: /opt
+        remote_src: true
+        owner: root
+        group: root
+        creates: "{{ prometheus_home }}/prometheus"
+
+    - name: Create the Prometheus config folder
+      ansible.builtin.file:
+        path: /etc/prometheus
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Create the Prometheus data folder
+      ansible.builtin.file:
+        path: /var/lib/prometheus
+        state: directory
+        owner: prometheus
+        group: prometheus
+        mode: "0750"
+
+    # Rules go first, because "promtool check config" also checks the rule file it points to.
+    - name: Install alert rules
+      ansible.builtin.template:
+        src: alerts.yml.j2
+        dest: /etc/prometheus/alerts.yml
+        owner: root
+        group: root
+        mode: "0644"
+        validate: "{{ prometheus_home }}/promtool check rules %s"
+      notify: Restart Prometheus
+
+    - name: Install prometheus.yml
+      ansible.builtin.template:
+        src: prometheus.yml.j2
+        dest: /etc/prometheus/prometheus.yml
+        owner: root
+        group: root
+        mode: "0644"
+        validate: "{{ prometheus_home }}/promtool check config %s"
+      notify: Restart Prometheus
+
+    - name: Install node_exporter service file
+      ansible.builtin.template:
+        src: node_exporter.service.j2
+        dest: /etc/systemd/system/node_exporter.service
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart node_exporter
+
+    - name: Install Prometheus service file
+      ansible.builtin.template:
+        src: prometheus.service.j2
+        dest: /etc/systemd/system/prometheus.service
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart Prometheus
+
+    # "started" only acts when the service is stopped. This is what repairs drift in E3.
+    - name: Make sure node_exporter is running and starts on boot
+      ansible.builtin.systemd:
+        name: node_exporter
+        state: started
+        enabled: true
+        daemon_reload: true
+
+    - name: Make sure Prometheus is running and starts on boot
+      ansible.builtin.systemd:
+        name: prometheus
+        state: started
+        enabled: true
+        daemon_reload: true
+
+  handlers:
+    - name: Restart node_exporter
+      ansible.builtin.systemd:
+        name: node_exporter
+        state: restarted
+
+    - name: Restart Prometheus
+      ansible.builtin.systemd:
+        name: prometheus
+        state: restarted

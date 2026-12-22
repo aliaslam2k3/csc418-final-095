@@ -1,0 +1,19 @@
+# Personal values for N = 95
+app_name: shopcalc-95
+scrape_interval: 20s              # 95 mod 3 = 2
+high_cpu_threshold: 75            # 60 + 5 * (95 mod 4)
+
+# Each entry becomes one scrape job in prometheus.yml
+scrape_targets:
+  - job: node_exporter
+    target: localhost:9100
+  - job: shopcalc
+    target: localhost:8095        # 8000 + 95, metrics_path is /metrics by default
+
+prometheus_version: 3.17.0
+prometheus_sha256: 9a73a05033c76ccec9dba2285eabdd897d347186908fa79417356f915fdb9427
+node_exporter_version: 1.13.1
+node_exporter_sha256: 5c00c5234f1ee45900b25539a5a0ab82146a098c15c16a4ec3bc855b597a6477
+
+prometheus_home: "/opt/prometheus-{{ prometheus_version }}.linux-amd64"
+node_exporter_home: "/opt/node_exporter-{{ node_exporter_version }}.linux-amd64"
